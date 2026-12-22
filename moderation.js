@@ -2,10 +2,28 @@
 (function (g) {
 const WARNING = '⚠️ সতর্কতা / Warning: ব্যক্তিগত তথ্য (নাম, নাম্বার), লিঙ্গ জিজ্ঞাসা বা অশালীন শব্দ ব্যবহার সম্পূর্ণ নিষিদ্ধ! (এসব হতা কইলে চ্যাট বন্ধ হই যাইবো)\nNo names, numbers, gender questions or abusive words.';
 const words = s => new Set(s.normalize('NFC').split(' '));
-const PERSONAL = words('name nam naam number num nmbr phone phn mobile whatsapp wp imo fb facebook insta instagram নাম নাম্বার নম্বর ফোন আইডি');
+const PERSONAL = words('number num nmbr phone phn mobile নাম্বার নম্বর ফোন');
+const ASKNAME = words('name nam naam নাম');
+const SOCIAL = words('whatsapp wp imo fb facebook insta instagram ig snapchat telegram tiktok messenger id আইডি ফেসবুক ইমো ইনস্টাগ্রাম হোয়াটসঅ্যাপ টেলিগ্রাম');
+let NAMES;
+// digit+unit words that are not usernames: 2ta, 1st, 100tk, 5pm ...
+const UNIT = /^\d+(st|nd|rd|th|am|pm|ta|ti|tar|tay|tk|taka|km|kg|gb|mb|min|hr|hrs|year|years|yrs|bar|jon|din|mash|bochor|sec|g|k|s)$/;
+const NUMBERED = /^(hsc|ssc|covid|class|batch|road|sector|iphone|fifa|gta)\d+$/;
+function isUsername(text) {
+  const social = /(insta|\big\b|fb|facebook|snap|telegram|tiktok|\bid\b|ইনস্টা|আইডি)/.test(text);
+  return text.split(/\s+/).some(raw => {
+    const t = raw.replace(/^[("'\[]+|[)"'\],!?;:.]+$/g, '');
+    if (/^@[a-z0-9._]{3,}$/.test(t)) return true;
+    if (!/^[a-z0-9._]+$/.test(t) || !/[a-z]/.test(t)) return false;
+    if (/_/.test(t)) return true;
+    if (social && /[a-z0-9]\.[a-z0-9]/.test(t)) return true;
+    if (/^[a-z.]{3,}\d+$/.test(t)) return !NUMBERED.test(t);
+    return /^\d+[a-z.]{3,}$/.test(t) && !UNIT.test(t);
+  });
+}
 const GENDER = words('male female');
 const BAD = words('putki goa gowa magi khanki chuda chudi bal baal bessa bhodai bokachoda madarchod bainchod nunu gud voda fuck fck fuk fucking fucker bitch dick pussy nude nudes horny boobs boob ass asshole sex পুটকি গোয়া মাগি খানকি চোদা চুদি বাল বেশ্যা ভোদাই বোকচোদা মাদারচোদ বাইনচোদ নুনু গুদ ভোদা ধন');
-const LONG = ['fuck','bitch','pussy','madarchod','bainchod','bokachoda','khanki','whatsapp','facebook','instagram','maleorfemale','femaleormale','boyorgirl','girlorboy','polanamaiya','maiyanapola','chelenameye','meyenachele','ছেলেনামেয়ে','মেয়েনাছেলে','পোলানামাইয়া','মাইয়ানাপোলা'].map(w => w.normalize('NFC'));
+const LONG = ['fuck','bitch','pussy','madarchod','bainchod','bokachoda','khanki','maleorfemale','femaleormale','boyorgirl','girlorboy','polanamaiya','maiyanapola','chelenameye','meyenachele','ছেলেনামেয়ে','মেয়েনাছেলে','পোলানামাইয়া','মাইয়ানাপোলা'].map(w => w.normalize('NFC'));
 const BN_SUFFIX = /(টা|টি|ের|ডা|গান)$/;
 const LEET = { 4:'a', 3:'e', 1:'i', 0:'o', '@':'a', $:'s' };
 
@@ -17,7 +35,6 @@ g.moderate = function (raw) {
   if (/01[3-9]\d{8}/.test(ascii.replace(/[\s\-.()*_+]/g, ''))) return 'phone';
   if (/https?:|www\.|[a-z0-9-]\s*(\.|\(dot\)|\sdot\s)\s*(com|bd|xyz|net|org|info|io|me|ly|gg)(?![a-z])/.test(text)) return 'link';
   if (/(^|[^a-z])(m\s*(\/|\\|or|na)\s*f|f\s*(\/|\\|or|na)\s*m)($|[^a-z])/.test(text)) return 'gender';
-  if (/তোমার নাম|তুমার নাম/.test(text) || /(^|\s)id\s*(dao|den|de|daw|diba)(\s|$)/.test(text)) return 'personal';
 
   const leet = text.split(/\s+/).map(t => /[a-z]/.test(t) ? t.replace(/[4310@$]/g, c => LEET[c]) : t).join(' ');
   const split = s => s.split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
@@ -46,7 +63,17 @@ g.moderate = function (raw) {
   }
   const squash = tokens.join(''), dedup = squash.replace(/(.)\1+/gu, '$1');
   if (LONG.some(w => squash.includes(w) || dedup.includes(w))) return 'blocked';
+  // strike checks end here; below are soft warnings (no strike)
+  if (isUsername(text)) return 'username';
+  const has = set => all.some(t => set.has(t) || set.has(t.replace(BN_SUFFIX, '')) || set.has(t.replace(/(র|ের)$/, '')));
+  if (has(SOCIAL) || ['whatsapp','facebook','instagram'].some(w => squash.includes(w))) return 'social';
+  NAMES = NAMES || words(g.BD_NAMES || '');
+  if (has(ASKNAME) || has(NAMES)) return 'name';
   return null;
 };
 g.MOD_WARNING = WARNING;
+g.SOFT_WARNING = {
+  name: '⚠️ এখানে তোমার নাম শেয়ার না করাই ভালো। তবুও পাঠাতে চাইলে আবার Send চাপো।',
+  social: '⚠️ এখানে তোমার সোশ্যাল মিডিয়া শেয়ার করিও না। তবুও পাঠাতে চাইলে আবার Send চাপো।'
+};
 })(typeof window !== 'undefined' ? window : globalThis);
