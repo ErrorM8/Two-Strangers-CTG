@@ -118,15 +118,17 @@ function Games() {
     if (p.t === 'quit') { setGame(null); setAsk(null); setNote('Stranger game বন্ধ করেছে।'); }
     if (p.t === 'move') setGame(x => { if (!x || p.id !== x.id || x.s.turn === x.seat) return x; const s = apply(x.s, p.m || {}); return s ? {...x, s} : x; });
   };
+  const mine = game && game.s.win === null && game.s.turn === game.seat;
+  useEffect(() => { window.GamesUI = {open: () => setOpen(true)}; }, []);
+  useEffect(() => { window.dispatchEvent(new CustomEvent('gamesturn', {detail: !!mine})); }, [mine]);
   if (!on) return null;
   const invite = g => { const id = crypto.randomUUID(); setWait({g, id}); setNote('Request পাঠানো হয়েছে...'); send({t: 'invite', g, id}); };
   const accept = () => { setGame({id: ask.id, seat: 1, s: fresh(ask.g)}); setWait(null); setNote(''); send({t: 'accept', id: ask.id}); setAsk(null); };
   const quit = () => { send({t: 'quit'}); setGame(null); setNote(''); };
   const move = m => { const s = apply(game.s, m); if (!s) return; setGame({...game, s}); send({t: 'move', id: game.id, m}); };
-  const mine = game && game.s.win === null && game.s.turn === game.seat;
   const Board = game && {chess: ChessBoard, ludo: Ludo, ttt: TicTacToe}[game.s.g];
   const btn = 'rounded-xl px-3 py-2 text-sm font-medium bg-[#059669] text-white';
-  if (!open) return h`<button class=${btn + ' fixed bottom-20 z-10 shadow-lg'} style=${{right: 'max(12px, calc(50% - 212px))'}} onClick=${() => setOpen(true)}>🎮 Games${mine ? ' • তোমার চাল' : ''}</button>`;
+  if (!open) return null;
   return h`<div class="fixed inset-x-0 top-24 z-10 mx-auto max-w-md px-3">
    <div class="rounded-2xl border border-[#E1E9E4] dark:border-[#1E2B24] bg-white dark:bg-[#111815] p-3 shadow-xl overflow-y-auto" style=${{maxHeight: '65dvh'}}>
     <div class="flex justify-between items-center mb-2"><b>${game ? NAMES[game.s.g] : '🎮 Games'}</b>
