@@ -21,7 +21,15 @@ function isUsername(text) {
     return /^\d+[a-z.]{3,}$/.test(t) && !UNIT.test(t);
   });
 }
-const GENDER = words('male female');
+const GENDER = words('faz ফাজ ফ্যাজ');
+// "male or female", "m/f", "xx or xy", "max or faz" ... in Latin and Bangla spellings (plain "male"/"female" is allowed)
+const CON = '(?:\\/|\\\\|\\||-|or|ar|o|na|ba|vs|v\\/s|অর|অ|না|বা|আর|ও)';
+const both = (a, b, need) => [[a, b], [b, a]].map(([x, y]) =>
+  new RegExp('(?:^|[^\\p{L}\\p{M}])(?:' + x + ')\\s*' + CON + (need ? '' : '?') + '\\s*(?:' + y + ')(?![\\p{L}\\p{M}])', 'u'));
+const GENDER_RX = [
+  ...both('male|mail|mael', 'female|femail|femael'), ...both('m', 'f', 1), ...both('xx', 'xy'), ...both('maz|mz', 'faz'),
+  ...both('মেল|মেইল|ম্যাল|ম্যাইল', 'ফিমেল|ফিমেইল|ফিম্যাল|ফিম্যেল'), ...both('এম', 'এফ', 1),
+  ...both('এক্স\\s*এক্স|এক্সএক্স', 'এক্স\\s*ওয়াই|এক্সওয়াই'), ...both('মায', 'ফাজ|ফ্যাজ')];
 const BAD = words('putki goa gowa magi khanki chuda chudi bal baal bessa bhodai bokachoda madarchod bainchod nunu gud voda fuck fck fuk fucking fucker bitch dick pussy nude nudes horny boobs boob ass asshole sex পুটকি গোয়া মাগি খানকি চোদা চুদি বাল বেশ্যা ভোদাই বোকচোদা মাদারচোদ বাইনচোদ নুনু গুদ ভোদা ধন');
 const LONG = ['fuck','bitch','pussy','madarchod','bainchod','bokachoda','khanki','maleorfemale','femaleormale','boyorgirl','girlorboy','polanamaiya','maiyanapola','chelenameye','meyenachele','ছেলেনামেয়ে','মেয়েনাছেলে','পোলানামাইয়া','মাইয়ানাপোলা'].map(w => w.normalize('NFC'));
 const BN_SUFFIX = /(টা|টি|ের|ডা|গান)$/;
@@ -34,7 +42,7 @@ g.moderate = function (raw) {
   const ascii = text.replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d));
   if (/01[3-9]\d{8}/.test(ascii.replace(/[\s\-.()*_+]/g, ''))) return 'phone';
   if (/https?:|www\.|[a-z0-9-]\s*(\.|\(dot\)|\sdot\s)\s*(com|bd|xyz|net|org|info|io|me|ly|gg)(?![a-z])/.test(text)) return 'link';
-  if (/(^|[^a-z])(m\s*(\/|\\|or|na)\s*f|f\s*(\/|\\|or|na)\s*m)($|[^a-z])/.test(text)) return 'gender';
+  if (GENDER_RX.some(r => r.test(text))) return 'gender';
 
   const leet = text.split(/\s+/).map(t => /[a-z]/.test(t) ? t.replace(/[4310@$]/g, c => LEET[c]) : t).join(' ');
   const split = s => s.split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
@@ -68,12 +76,14 @@ g.moderate = function (raw) {
   const has = set => all.some(t => set.has(t) || set.has(t.replace(BN_SUFFIX, '')) || set.has(t.replace(/(র|ের)$/, '')));
   if (has(SOCIAL) || ['whatsapp','facebook','instagram'].some(w => squash.includes(w))) return 'social';
   NAMES = NAMES || words(g.BD_NAMES || '');
-  if (has(ASKNAME) || has(NAMES)) return 'name';
+  if (has(ASKNAME)) return 'askname';
+  if (has(NAMES)) return 'name';
   return null;
 };
 g.MOD_WARNING = WARNING;
-g.SOFT_WARNING = {
-  name: '⚠️ এখানে তোমার নাম শেয়ার না করাই ভালো। তবুও পাঠাতে চাইলে আবার Send চাপো।',
-  social: '⚠️ এখানে তোমার সোশ্যাল মিডিয়া শেয়ার করিও না। তবুও পাঠাতে চাইলে আবার Send চাপো।'
+g.SOFT_WARNING = {   // me = shown to the sender, them = shown to the receiver
+  askname: {me: '⚠️ এই জাগাত কারো নাম জিগানো ঠিক নঅ।', them: '🔒 আপনের নিরাপত্তার কথা ভাবি এই জাগাত নাম কইবেন না।'},
+  name: {me: '⚠️ এই জাগাত নিজের নাম কওয়া ঠিক নঅ, নিরাপত্তার কথা ভাবন।', them: '🔒 আপনের নিরাপত্তার কথা ভাবি এই জাগাত নাম কইবেন না।'},
+  social: {me: '⚠️ এই জাগাত নিজের সোশ্যাল মিডিয়া (ফেসবুক, ইন্সটা, হোয়াটসঅ্যাপ) দিবেন না।', them: '🔒 নিরাপত্তার কথা ভাবি সোশ্যাল মিডিয়ার আইডি কাউরে দিবেন না।'}
 };
 })(typeof window !== 'undefined' ? window : globalThis);

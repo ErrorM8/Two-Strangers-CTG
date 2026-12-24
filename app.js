@@ -24,25 +24,26 @@ function Record({d,close}){
  const bits=React.useMemo(()=>Array.from({length:46},(_,i)=>({l:Math.random()*100,dl:Math.random()*1.5,du:2.5+Math.random()*2,c:['#10B981','#059669','#FBBF24','#F59E0B','#34D399','#FFFFFF'][i%6],w:6+Math.random()*8})),[]);
  return html`<div class="fixed inset-0 z-30" onClick=${close}>${bits.map((b,i)=>html`<span key=${i} style=${{position:'absolute',top:'-20px',left:b.l+'%',width:b.w+'px',height:b.w*1.6+'px',background:b.c,borderRadius:'2px',animation:`fall ${b.du}s ${b.dl}s ease-in forwards`}}></span>`)}
   <div class="absolute inset-0 grid place-items-center pointer-events-none"><div class="bg-white dark:bg-[#111815] border border-[#E1E9E4] dark:border-[#1E2B24] rounded-2xl p-6 text-center shadow-2xl" style=${{animation:'zoom .5s ease-out'}}>
-   <p class="text-5xl">🏆</p><p class="text-2xl font-bold text-[#047857] dark:text-[#10B981]">মোবারকবাদ! 🎉</p>
-   <p class="font-bold">নতুন record: ${fmt(d)}</p><p class="text-xs text-[#5B6B62] dark:text-[#93A69B]">এহন পর্যন্ত তোঁয়ার বেয়াগ্গুনত্তুন লম্বা chat</p></div></div></div>`}
+   <p class="text-5xl">🏆</p><p class="text-2xl font-bold text-[#047857] dark:text-[#10B981]">অভিনন্দন! 🎉</p>
+   <p class="font-bold">নতুন record: ${fmt(d)}</p><p class="text-xs text-[#5B6B62] dark:text-[#93A69B]">এখন পর্যন্ত তোমার সবচেয়ে লম্বা chat</p></div></div></div>`}
 
 function App(){
  const [screen,setScreen]=S('home'),[lang,setLang]=S('ctg'),[badge,setBadge]=S(''),[q,setQ]=S(''),[open,setOpen]=S(false);
  const [adult,setAdult]=S(false),[local,setLocal]=S(false),[down,setDown]=S(false),[dark,setDark]=S(false);
  const [msgs,setMsgs]=S([]),[text,setText]=S(''),[warn,setWarn]=S(''),[typing,setTyping]=S(false),[sure,setSure]=S(false);
  const [other,setOther]=S(''),[online,setOnline]=S(null),[slow,setSlow]=S(false),[until,setUntil]=S(store.get()),[now,setNow]=S(Date.now());
- const lobby=R(),room=R(),state=R('idle'),pending=R(0),peer=R(''),blocked=R(new Set()),strikes=R(0),last=R(0),timers=R([]),end=R(),me=R({}),esc=R(0),typed=R(0),warned=R('');
+ const lobby=R(),room=R(),state=R('idle'),pending=R(0),peer=R(''),blocked=R(new Set()),strikes=R(0),last=R(0),timers=R([]),end=R(),me=R({}),esc=R(0),typed=R(0);
  const [friends,setFriends]=S(()=>{try{return JSON.parse(localStorage.getItem('friends'))||[]}catch{return[]}});
  const [onF,setOnF]=S({}),[ask,setAsk]=S(''),[naming,setNaming]=S(null),[nick,setNick]=S(''),[invite,setInvite]=S(null),[pal,setPal]=S(null),[sel,setSel]=S(''),[reply,setReply]=S(null);
  const chans=R({}),reqCode=R(''),out=R(null);
- const [talked,setTalked]=S(()=>ls.get('talked',0)),[best,setBest]=S(()=>ls.get('best',0)),[sec,setSec]=S(0),[fstat,setFstat]=S(''),[rec,setRec]=S(0),[away,setAway]=S(false),[offline,setOffline]=S(false),[gturn,setGturn]=S(false),[rsure,setRsure]=S(false);
+ const [talked,setTalked]=S(()=>ls.get('talked',0)),[best,setBest]=S(()=>ls.get('best',0)),[sec,setSec]=S(0),[fstat,setFstat]=S(''),[rec,setRec]=S(0),[away,setAway]=S(false),[offline,setOffline]=S(false),[gturn,setGturn]=S(false),[leaving,setLeaving]=S(false),[rsure,setRsure]=S(false);
  const startAt=R(0),recStart=R(0),counted=R(false),goneT=R(0),lastIn=R('');
  const saveFriends=l=>{setFriends(l);try{localStorage.setItem('friends',JSON.stringify(l))}catch{}};
  const t=T[lang], wait=Math.max(0,Math.ceil((until-now)/1000));
  me.current={badge,screen};
  const later=(f,ms)=>timers.current.push(setTimeout(f,ms));
  const add=(from,body,id=uid(),re='')=>setMsgs(m=>[...m,{from,body,k:id,re,r:{}}]);
+ const note=text=>setMsgs(m=>[...m,{from:'sys',body:text,k:uid(),warn:true,re:'',r:{}}]);
  const setReact=(id,who,e)=>setMsgs(m=>m.map(x=>x.k===id?{...x,r:{...x.r,[who]:x.r[who]===e?'':e}}:x));
  E(()=>{const i=setInterval(()=>setNow(Date.now()),500);return()=>clearInterval(i)},[]);
  E(()=>{document.documentElement.classList.toggle('dark',dark)},[dark]);
@@ -57,12 +58,13 @@ function App(){
  const leave=(bye=true)=>{timers.current.forEach(clearTimeout);timers.current=[];
   if(startAt.current){const d=Math.floor((Date.now()-startAt.current)/1000);if(d>=15&&d>recStart.current){ls.set('best',d);setBest(d);setRec(d)}}
   if(room.current){if(bye)rsend('bye');sb.removeChannel(room.current);room.current=null}
-  setTyping(false);setSure(false);setAsk('');setReply(null);setSel('');setPal(null);reqCode.current='';setFstat('');setRsure(false);clearTimeout(goneT.current);goneT.current=0;setAway(false);lastIn.current='';startAt.current=0};
+  setTyping(false);setSure(false);setAsk('');setReply(null);setSel('');setPal(null);reqCode.current='';setFstat('');setRsure(false);clearTimeout(goneT.current);goneT.current=0;setAway(false);setLeaving(false);lastIn.current='';startAt.current=0};
  const ended=()=>{leave(false);setStatus('idle');setScreen('ended')};
  function join(id,them,b,friend){
   leave();peer.current=them;setStatus('busy');setOther(valid(b));setMsgs([]);setScreen('chat');startAt.current=Date.now();recStart.current=ls.get('best',0);counted.current=false;setSec(0);
   const c=sb.channel('room-'+id,{config:{presence:{key:ME}}});room.current=c;let seen=false;
-  c.on('broadcast',{event:'msg'},({payload:p})=>{if(p.from===them&&typeof p.body==='string'&&p.body.length<=500&&(r=>!r||SOFT_WARNING[r])(moderate(p.body))){setTyping(false);countTalk();add('them',p.body,String(p.id),String(p.re||''));lastIn.current=String(p.id);flushSeen()}})
+  c.on('broadcast',{event:'msg'},({payload:p})=>{if(p.from!==them||typeof p.body!=='string'||p.body.length>500)return;const r=moderate(p.body);if(r&&!SOFT_WARNING[r])return;
+   setTyping(false);countTalk();add('them',p.body,String(p.id),String(p.re||''));if(r)note(SOFT_WARNING[r].them);lastIn.current=String(p.id);flushSeen()})
    .on('broadcast',{event:'seen'},({payload:p})=>{if(p.from===them&&typeof p.id==='string')setMsgs(m=>{const i=m.findIndex(x=>x.k===p.id);return i<0?m:m.map((x,j)=>j<=i&&x.from==='me'?{...x,seen:true}:x)})})
    .on('broadcast',{event:'react'},({payload:p})=>{if(p.from===them&&REACTS.includes(p.e))setReact(p.id,'them',p.e)})
    .on('broadcast',{event:'freq'},({payload:p})=>{if(p.from===them&&isCode(p.code))setAsk(p.code)})
@@ -129,18 +131,24 @@ function App(){
  E(()=>{const k=e=>{if(e.key!=='Escape'||me.current.screen!=='chat')return;
    if(Date.now()-esc.current<800){esc.current=0;start()}else{esc.current=Date.now();setSure(true)}};
   addEventListener('keydown',k);return()=>removeEventListener('keydown',k)});
+ // phone back button: 1st back closes the keyboard, next back asks before closing the chat
+ E(()=>{history.pushState({a:1},'');
+  const pop=()=>{const sc=me.current.screen;if(sc==='home'){history.back();return}
+   history.pushState({a:1},'');
+   if(sc==='chat'){const a=document.activeElement,vv=window.visualViewport;if(a&&a.tagName==='INPUT'&&vv&&vv.height<innerHeight*.8)a.blur();else setLeaving(v=>!v)}
+   else{setLeaving(false);home()}};
+  addEventListener('popstate',pop);return()=>removeEventListener('popstate',pop)},[]);
  function report(){rsend('report');blocked.current.add(peer.current);if(pal)saveFriends(friends.filter(f=>f.code!==pal.code));ended();add('sys','Reported. You will not be matched with this person again in this session.')}
  function send(e){e.preventDefault();const body=text.trim();if(!body)return;
   if(body.length>500)return setWarn('Maximum 500 characters.');
   if(Date.now()-last.current<1000)return setWarn('একটু ধীরে / Wait 1 second between messages.');
   if(!navigator.onLine)return setWarn('Internet connection নেই, একটু পরে চেষ্টা করো।');
-  const reason=moderate(body);
-  if(SOFT_WARNING[reason]&&warned.current!==body){warned.current=body;return setWarn(SOFT_WARNING[reason])}
-  if(reason&&!SOFT_WARNING[reason]){strikes.current++;
+  const reason=moderate(body),sw=SOFT_WARNING[reason];
+  if(reason&&!sw){strikes.current++;
    if(strikes.current>=3){strikes.current=0;const u=Date.now()+120000;store.set(u);setUntil(u);setNow(Date.now());setText('');home()}
    return setWarn(MOD_WARNING+(strikes.current?` (${strikes.current}/3)`:''))}
-  warned.current='';last.current=Date.now();const id=uid(),re=reply?.k||'';countTalk();add('me',body,id,re);setReply(null);setText('');setWarn('');
-  rsend('msg',{body,id,re});
+  last.current=Date.now();const id=uid(),re=reply?.k||'';countTalk();add('me',body,id,re);setReply(null);setText('');setWarn('');
+  rsend('msg',{body,id,re});if(sw)note(sw.me);
  }
  const card='bg-white dark:bg-[#111815] border border-[#E1E9E4] dark:border-[#1E2B24] rounded-2xl ';
  const check=(v,set,label)=>html`<label class="flex gap-3 text-sm"><input type="checkbox" class="accent-emerald-600 w-5 h-5 shrink-0" checked=${v} onChange=${e=>set(e.target.checked)}/>${label}</label>`;
@@ -193,7 +201,7 @@ function App(){
   <div class="mx-2 flex items-center justify-between gap-2 text-sm"><div>${screen==='chat'&&!pal&&fstat!=='saved'&&(fstat==='sent'?html`<span class="text-[#5B6B62] dark:text-[#93A69B]">✓ Friend request পাঠানো হয়েছে</span>`:html`<button class="font-bold text-[#047857] dark:text-[#10B981]" onClick=${addFriend}>+ Add friend</button>`)}</div>
    ${screen==='chat'&&html`<button class="shrink-0 rounded-lg px-3 py-1 font-bold bg-[#059669] text-white" onClick=${()=>window.GamesUI?.open()}>🎮 Games${gturn?' • তোমার চাল':''}</button>`}</div>
   <div class="flex-1 overflow-y-auto p-3 flex flex-col gap-2" aria-live="polite">
-   ${msgs.map(m=>{if(m.from==='sys')return html`<p key=${m.k} class="self-center text-xs">${m.body}</p>`;
+   ${msgs.map(m=>{if(m.from==='sys')return html`<p key=${m.k} class=${'self-center text-xs '+(m.warn?'rounded-xl px-3 py-2 text-center text-sm bg-[#FEF3C7] text-[#92400E]':'')}>${m.body}</p>`;
     const mine=m.from==='me',q0=m.re&&msgs.find(x=>x.k===m.re),rs=Object.values(m.r).filter(Boolean).join('');
     return html`<div key=${m.k} class=${'pop flex flex-col max-w-[80%] '+(mine?'self-end items-end':'self-start items-start')}>
      <button class=${'text-left rounded-2xl px-4 py-2 break-words whitespace-pre-wrap max-w-full '+(mine?'bg-[#059669] dark:bg-[#10B981] text-white dark:text-[#04130C]':'bg-[#F1F5F9] text-[#0F1A14] dark:bg-[#1A2420] dark:text-[#E7F0EB]')} onClick=${()=>setSel(sel===m.k?'':m.k)}>
@@ -218,6 +226,8 @@ function App(){
    onChange=${e=>{setText(e.target.value);if(Date.now()-typed.current>1500){typed.current=Date.now();rsend('typing')}}}
    onPaste=${e=>{const p=e.clipboardData;if(p.files.length||text.length+p.getData('text').length>500){e.preventDefault();setWarn('Files and long pastes are not allowed (500 characters max).')}}}/>
   <button class=${green} aria-label="Send"><${Send} size=20/></button></form>`}
+ ${leaving&&screen==='chat'&&html`<div class="absolute inset-0 z-20 bg-black/50 grid place-items-center p-4" onClick=${()=>setLeaving(false)}><div class=${card+'p-5 space-y-3 w-full text-center'} onClick=${e=>e.stopPropagation()}><p class="text-lg font-bold">চ্যাট বন্ধ গরিবা নি?</p><p class="text-sm text-[#5B6B62] dark:text-[#93A69B]">বন্ধ গরিলে এই মানুষটার লগে হতা শেষ অই যাইবো।</p>
+  <button class=${btn+'bg-[#EF4444] text-white w-full'} onClick=${()=>{setLeaving(false);home()}}>হ, বন্ধ গরি</button><button class=${green+'w-full'} onClick=${()=>setLeaving(false)}>না, হতা চলুক</button></div></div>`}
  ${rec>0&&html`<${Record} d=${rec} close=${()=>setRec(0)}/>`}
  </main>`;
 }
