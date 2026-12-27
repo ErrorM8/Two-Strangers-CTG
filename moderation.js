@@ -1,6 +1,10 @@
 /* Client-side filter. window.moderate(text) -> null (ok) or reason */
 (function (g) {
-const WARNING = '⚠️ সতর্কতা / Warning: ব্যক্তিগত তথ্য (নাম, নাম্বার), লিঙ্গ জিজ্ঞাসা বা অশালীন শব্দ ব্যবহার সম্পূর্ণ নিষিদ্ধ! (এসব হতা কইলে চ্যাট বন্ধ হই যাইবো)\nNo names, numbers, gender questions or abusive words.';
+const WARNING = {
+  ctg: '⚠️ সতর্কতা: নাম, নাম্বার, ছেলে/মেয়ে জিগানি বা গালি-অশ্লীল কথা পুরাপুরি নিষেধ! (এইডা গরলে chat বন্ধ অই যাইবো)',
+  bn: '⚠️ সতর্কতা: ব্যক্তিগত তথ্য (নাম, নাম্বার), লিঙ্গ জিজ্ঞাসা বা অশালীন শব্দ সম্পূর্ণ নিষিদ্ধ! (বারবার করলে চ্যাট বন্ধ হয়ে যাবে)',
+  en: '⚠️ Warning: names, numbers, gender questions and abusive words are strictly banned! (Repeat offences end the chat.)'
+};
 const words = s => new Set(s.normalize('NFC').split(' '));
 const PERSONAL = words('number num nmbr phone phn mobile নাম্বার নম্বর ফোন');
 const ASKNAME = words('name nam naam নাম');
@@ -29,7 +33,7 @@ const both = (a, b, need) => [[a, b], [b, a]].map(([x, y]) =>
 const GENDER_RX = [
   ...both('male|mail|mael', 'female|femail|femael'), ...both('m', 'f', 1), ...both('xx', 'xy'), ...both('maz|mz', 'faz'),
   ...both('মেল|মেইল|ম্যাল|ম্যাইল', 'ফিমেল|ফিমেইল|ফিম্যাল|ফিম্যেল'), ...both('এম', 'এফ', 1),
-  ...both('এক্স\\s*এক্স|এক্সএক্স', 'এক্স\\s*ওয়াই|এক্সওয়াই'), ...both('মায', 'ফাজ|ফ্যাজ')];
+  ...both('এক্স\\s*এক্স|এক্সএক্স', 'এক্স\\s*ওয়াই|এক্সওয়াই'), ...both('মাজ । মায', 'ফাজ|ফ্যাজ')];
 const BAD = words('putki goa gowa magi khanki chuda chudi bal baal bessa bhodai bokachoda madarchod bainchod nunu gud voda fuck fck fuk fucking fucker bitch dick pussy nude nudes horny boobs boob ass asshole sex পুটকি গোয়া মাগি খানকি চোদা চুদি বাল বেশ্যা ভোদাই বোকচোদা মাদারচোদ বাইনচোদ নুনু গুদ ভোদা ধন');
 const LONG = ['fuck','bitch','pussy','madarchod','bainchod','bokachoda','khanki','maleorfemale','femaleormale','boyorgirl','girlorboy','polanamaiya','maiyanapola','chelenameye','meyenachele','ছেলেনামেয়ে','মেয়েনাছেলে','পোলানামাইয়া','মাইয়ানাপোলা'].map(w => w.normalize('NFC'));
 const BN_SUFFIX = /(টা|টি|ের|ডা|গান)$/;
@@ -81,9 +85,15 @@ g.moderate = function (raw) {
   return null;
 };
 g.MOD_WARNING = WARNING;
-g.SOFT_WARNING = {   // me = shown to the sender, them = shown to the receiver
-  askname: {me: '⚠️ এই জাগাত কারো নাম জিগানো ঠিক নঅ।', them: '🔒 আপনের নিরাপত্তার কথা ভাবি এই জাগাত নাম কইবেন না।'},
-  name: {me: '⚠️ এই জাগাত নিজের নাম কওয়া ঠিক নঅ, নিরাপত্তার কথা ভাবন।', them: '🔒 আপনের নিরাপত্তার কথা ভাবি এই জাগাত নাম কইবেন না।'},
-  social: {me: '⚠️ এই জাগাত নিজের সোশ্যাল মিডিয়া (ফেসবুক, ইন্সটা, হোয়াটসঅ্যাপ) দিবেন না।', them: '🔒 নিরাপত্তার কথা ভাবি সোশ্যাল মিডিয়ার আইডি কাউরে দিবেন না।'}
+g.SOFT_WARNING = {   // me = shown to the sender, them = shown to the receiver; one text per language
+  askname: {
+    me: {ctg: '⚠️ এই জাগাত কারো নাম জিগানো ঠিক নঅ।', bn: '⚠️ এখানে কারও নাম জিজ্ঞাসা করা উচিত নয়।', en: "⚠️ It isn't appropriate to ask for someone's name here."},
+    them: {ctg: '🔒 আপনের নিরাপত্তার কথা ভাবি এই জাগাত নাম কইবেন না।', bn: '🔒 আপনার নিরাপত্তার কথা ভেবে এখানে নাম বলবেন না।', en: "🔒 For your safety, please don't share your name here."}},
+  name: {
+    me: {ctg: '⚠️ এই জাগাত নিজের নাম কওয়া ঠিক নঅ, নিরাপত্তার কথা ভাবন।', bn: '⚠️ এখানে নিজের নাম বলা ঠিক নয়, নিরাপত্তার কথা ভাবুন।', en: "⚠️ Sharing your own name here isn't safe."},
+    them: {ctg: '🔒 আপনের নিরাপত্তার কথা ভাবি এই জাগাত নাম কইবেন না।', bn: '🔒 আপনার নিরাপত্তার কথা ভেবে এখানে নাম বলবেন না।', en: "🔒 For your safety, please don't share your name here."}},
+  social: {
+    me: {ctg: '⚠️ এই জাগাত নিজের সোশ্যাল মিডিয়া (ফেসবুক, ইন্সটা, হোয়াটসঅ্যাপ) দিবেন না।', bn: '⚠️ এখানে নিজের সোশ্যাল মিডিয়া (ফেসবুক, ইন্সটাগ্রাম, হোয়াটসঅ্যাপ) শেয়ার করবেন না।', en: "⚠️ Don't share your social media (Facebook, Instagram, WhatsApp) here."},
+    them: {ctg: '🔒 নিরাপত্তার কথা ভাবি সোশ্যাল মিডিয়ার আইডি কাউরে দিবেন না।', bn: '🔒 নিরাপত্তার কথা ভেবে কাউকে সোশ্যাল মিডিয়ার আইডি দেবেন না।', en: "🔒 For your safety, don't give anyone your social media ID."}}
 };
 })(typeof window !== 'undefined' ? window : globalThis);

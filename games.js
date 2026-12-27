@@ -22,6 +22,22 @@ window.supabase = Object.assign({}, lib, {createClient: (...args) => {
 }});
 const send = payload => room?.send({type: 'broadcast', event: 'game', payload: {...payload, from: me}});
 
+/* ---------- texts (0 = Chatgaiya, 1 = Bangla, 2 = English) ---------- */
+const getLang = () => window.LANG || (() => { try { return JSON.parse(localStorage.getItem('lang')) || 'ctg'; } catch { return 'ctg'; } })();
+const G = {
+  title: ['🎮 খেলা', '🎮 গেমস', '🎮 Games'], sent: ['Request পাডাইসি...', 'রিকোয়েস্ট পাঠানো হয়েছে...', 'Request sent...'],
+  declined: ['অচিন মানুষ এখন খেলতে চায় নো।', 'অপরিচিত ব্যক্তি এখন খেলতে চায় না।', "Stranger doesn't want to play right now."],
+  quitNote: ['অচিন মানুষ game বন্ধ গইজ্জে।', 'অপরিচিত ব্যক্তি গেম বন্ধ করেছে।', 'Stranger closed the game.'],
+  wants: g => [`অচিন মানুষ ${g} খেলতে চায়`, `অপরিচিত ব্যক্তি ${g} খেলতে চায়`, `Stranger wants to play ${g}`],
+  accept: ['হ, খেলি', 'গ্রহণ', 'Accept'], no: ['না', 'না', 'No'], quit: ['বন্ধ', 'বন্ধ', 'Quit'], hide: ['লুকাই ✕', 'লুকান ✕', 'Hide ✕'],
+  mine: ['🟢 তোর চাল', '🟢 আপনার চাল', '🟢 Your turn'], theirs: ['⏳ অচিন মানুষের চাল', '⏳ অপরিচিতের চাল', "⏳ Stranger's turn"],
+  draw: ['🤝 ড্র', '🤝 ড্র', '🤝 Draw'], won: ['🏆 তুই জিতসো!', '🏆 আপনি জিতেছেন!', '🏆 You won!'], lost: ['অচিন মানুষ জিতসে', 'অপরিচিত ব্যক্তি জিতেছে', 'Stranger won'],
+  pieces: ['তোর গুটি', 'আপনার গুটি', 'Your pieces'], you: ['তুই', 'আপনি', 'You'], white: ['সাদা', 'সাদা', 'white'], black: ['কালো', 'কালো', 'black'],
+  again: ['আরেকটা খেলি', 'আবার খেলুন', 'Play again'], pick: d => [`${d} — একটা গুটি চাপ`, `${d} — একটি গুটি চাপুন`, `${d} — tap a piece`],
+  last: n => [`(শেষে: ${n})`, `(শেষে: ${n})`, `(last: ${n})`]
+};
+const L = (k, ...a) => { const v = G[k]; return (typeof v === 'function' ? v(...a) : v)[{ctg: 0, bn: 1, en: 2}[getLang()]]; };
+
 /* ---------- rules ---------- */
 const NAMES = {chess: '♞ Chess', ludo: '🎲 Ludo', ttt: '❌ Tic-Tac-Toe'};
 const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
@@ -104,41 +120,42 @@ function Ludo({s, mine, move}) {
     }))}
   </svg>
   <button class="mt-2 w-full rounded-xl py-2 text-white disabled:opacity-40" style=${{background: COLOR[s.turn]}} disabled=${!mine || !!s.die}
-    onClick=${() => move({r: 1 + crypto.getRandomValues(new Uint32Array(1))[0] % 6})}>🎲 ${s.die ? s.die + ' — একটা গুটি চাপো' : 'Roll' + (s.last ? ' (last: ' + s.last + ')' : '')}</button></div>`;
+    onClick=${() => move({r: 1 + crypto.getRandomValues(new Uint32Array(1))[0] % 6})}>🎲 ${s.die ? L('pick', s.die) : 'Roll' + (s.last ? ' ' + L('last', s.last) : '')}</button></div>`;
 }
 
 /* ---------- panel ---------- */
 function Games() {
-  const [on, setOn] = useState(''), [open, setOpen] = useState(false), [game, setGame] = useState(null), [ask, setAsk] = useState(null), [wait, setWait] = useState(null), [note, setNote] = useState('');
+  const [on, setOn] = useState(''), [open, setOpen] = useState(false), [game, setGame] = useState(null), [ask, setAsk] = useState(null), [wait, setWait] = useState(null), [note, setNote] = useState(''), [, setTick] = useState(0);
   useEffect(() => { changed = name => { setOn(name); setOpen(false); setGame(null); setAsk(null); setWait(null); setNote(''); }; }, []);
+  useEffect(() => { const f = () => setTick(x => x + 1); window.addEventListener('langchange', f); return () => window.removeEventListener('langchange', f); }, []);
   listen = p => {
     if (p.t === 'invite' && NAMES[p.g]) { setAsk({g: p.g, id: p.id}); setOpen(true); }
     if (p.t === 'accept' && wait && p.id === wait.id) { setGame({id: p.id, seat: 0, s: fresh(wait.g)}); setWait(null); setNote(''); }
-    if (p.t === 'no' && wait && p.id === wait.id) { setWait(null); setNote('Stranger এখন খেলতে চাচ্ছে না।'); }
-    if (p.t === 'quit') { setGame(null); setAsk(null); setNote('Stranger game বন্ধ করেছে।'); }
+    if (p.t === 'no' && wait && p.id === wait.id) { setWait(null); setNote(L('declined')); }
+    if (p.t === 'quit') { setGame(null); setAsk(null); setNote(L('quitNote')); }
     if (p.t === 'move') setGame(x => { if (!x || p.id !== x.id || x.s.turn === x.seat) return x; const s = apply(x.s, p.m || {}); return s ? {...x, s} : x; });
   };
   const mine = game && game.s.win === null && game.s.turn === game.seat;
   useEffect(() => { window.GamesUI = {open: () => setOpen(true)}; }, []);
   useEffect(() => { window.dispatchEvent(new CustomEvent('gamesturn', {detail: !!mine})); }, [mine]);
   if (!on) return null;
-  const invite = g => { const id = crypto.randomUUID(); setWait({g, id}); setNote('Request পাঠানো হয়েছে...'); send({t: 'invite', g, id}); };
+  const invite = g => { const id = crypto.randomUUID(); setWait({g, id}); setNote(L('sent')); send({t: 'invite', g, id}); };
   const accept = () => { setGame({id: ask.id, seat: 1, s: fresh(ask.g)}); setWait(null); setNote(''); send({t: 'accept', id: ask.id}); setAsk(null); };
   const quit = () => { send({t: 'quit'}); setGame(null); setNote(''); };
   const move = m => { const s = apply(game.s, m); if (!s) return; setGame({...game, s}); send({t: 'move', id: game.id, m}); };
   const Board = game && {chess: ChessBoard, ludo: Ludo, ttt: TicTacToe}[game.s.g];
   const btn = 'rounded-xl px-3 py-2 text-sm font-medium bg-[#059669] text-white';
   if (!open) return null;
+  const who = game && (game.s.g === 'ludo' ? ' · ' + L('pieces') + ' ' + (game.seat ? '🔴' : '🟢') : game.s.g === 'chess' ? ' · ' + L('you') + ' ' + L(game.seat ? 'black' : 'white') : ' · ' + L('you') + ' ' + (game.seat ? '⭕' : '❌'));
   return h`<div class="fixed inset-x-0 top-24 z-10 mx-auto max-w-md px-3">
    <div class="rounded-2xl border border-[#E1E9E4] dark:border-[#1E2B24] bg-white dark:bg-[#111815] p-3 shadow-xl overflow-y-auto" style=${{maxHeight: '65dvh'}}>
-    <div class="flex justify-between items-center mb-2"><b>${game ? NAMES[game.s.g] : '🎮 Games'}</b>
-      <span class="flex gap-3 text-sm">${game && h`<button class="text-[#EF4444]" onClick=${quit}>Quit</button>`}<button onClick=${() => setOpen(false)}>Hide ✕</button></span></div>
-    ${ask && h`<div class="flex items-center gap-2 mb-2 text-sm"><span class="flex-1">Stranger ${NAMES[ask.g]} খেলতে চায়</span><button class=${btn} onClick=${accept}>Accept</button><button onClick=${() => { send({t: 'no', id: ask.id}); setAsk(null); }}>No</button></div>`}
+    <div class="flex justify-between items-center mb-2"><b>${game ? NAMES[game.s.g] : L('title')}</b>
+      <span class="flex gap-3 text-sm">${game && h`<button class="text-[#EF4444]" onClick=${quit}>${L('quit')}</button>`}<button onClick=${() => setOpen(false)}>${L('hide')}</button></span></div>
+    ${ask && h`<div class="flex items-center gap-2 mb-2 text-sm"><span class="flex-1">${L('wants', NAMES[ask.g])}</span><button class=${btn} onClick=${accept}>${L('accept')}</button><button onClick=${() => { send({t: 'no', id: ask.id}); setAsk(null); }}>${L('no')}</button></div>`}
     ${note && h`<p class="text-sm mb-2">${note}</p>`}
-    ${game ? h`<p class="text-sm mb-2">${game.s.win === null ? (mine ? '🟢 তোমার চাল' : '⏳ Stranger-এর চাল') : game.s.win === 'draw' ? '🤝 Draw' : game.s.win === game.seat ? '🏆 তুমি জিতেছো!' : 'Stranger জিতেছে'}
-        ${game.s.g === 'ludo' ? ' · তোমার গুটি ' + (game.seat ? '🔴' : '🟢') : game.s.g === 'chess' ? ' · তুমি ' + (game.seat ? 'কালো' : 'সাদা') : ' · তুমি ' + (game.seat ? '⭕' : '❌')}</p>
+    ${game ? h`<p class="text-sm mb-2">${game.s.win === null ? L(mine ? 'mine' : 'theirs') : game.s.win === 'draw' ? L('draw') : game.s.win === game.seat ? L('won') : L('lost')}${who}</p>
       <div class="mx-auto" style=${{maxWidth: '46dvh'}}><${Board} key=${game.id} s=${game.s} seat=${game.seat} mine=${mine} move=${move}/></div>
-      ${game.s.win !== null && h`<button class=${btn + ' w-full mt-2'} onClick=${() => setGame(null)}>আরেকটা খেলি</button>`}`
+      ${game.s.win !== null && h`<button class=${btn + ' w-full mt-2'} onClick=${() => setGame(null)}>${L('again')}</button>`}`
     : h`<div class="grid gap-2">${Object.entries(NAMES).map(([g, n]) => h`<button key=${g} class=${btn} onClick=${() => invite(g)}>${n}</button>`)}</div>`}
    </div></div>`;
 }
